@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A* 网格演示</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --font-size-base: 16px;
+      --foreground: #172b43;
+      --background: #ffffff;
+      --border: #cfd9e5;
+      --muted: #dce4ed;
+      --viz-series-1: #087b6f;
+      --viz-series-2: #3b65bb;
+      --viz-series-3: #b58a49;
+    }
+    body {
+      margin: 0;
+      padding: clamp(1rem, 5vw, 3rem);
+      background: #f7fafc;
+      color: var(--foreground);
+      font: var(--font-size-base)/1.55 system-ui, sans-serif;
+    }
+    main { max-width: 34rem; margin-inline: auto; }
+    h1 { margin: 0 0 1rem; }
+    .viz-controls { display: flex; gap: .5rem; }
+    .btn {
+      padding: .4rem .8rem;
+      border: 1px solid var(--border);
+      border-radius: .4rem;
+      background: var(--background);
+      color: var(--foreground);
+      font: inherit;
+      cursor: pointer;
+    }
+    .btn-primary { background: #254c93; color: white; border-color: #254c93; }
+    .btn:disabled { opacity: .48; cursor: default; }
+    .tabular-nums { margin: 0; font-variant-numeric: tabular-nums; }
+    .text-small { font-size: .9rem; }
+  </style>
+</head>
+<body>
+<main>
+<h1>A* 网格演示</h1>
+<div id="astar-warehouse-grid" lang="zh-CN">
+  <style>
+    #astar-warehouse-grid {
+      display: grid;
+      gap: calc(var(--font-size-base) * .65);
+      justify-items: start;
+      color: var(--foreground);
+    }
+    #astar-warehouse-grid .search-grid {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      width: min(100%, 400px);
+      box-sizing: border-box;
+      border: 1px solid var(--border);
+      gap: 1px;
+      background: var(--border);
+    }
+    #astar-warehouse-grid .cell {
+      display: grid;
+      place-items: center;
+      min-width: 0;
+      aspect-ratio: 1;
+      background: var(--background);
+    }
+    #astar-warehouse-grid .wall { background: var(--muted); }
+    #astar-warehouse-grid .open { background: color-mix(in srgb, var(--viz-series-2) 18%, var(--background)); }
+    #astar-warehouse-grid .closed { background: color-mix(in srgb, var(--viz-series-3) 18%, var(--background)); }
+    #astar-warehouse-grid .active-node,
+    #astar-warehouse-grid .path { background: color-mix(in srgb, var(--viz-series-1) 33%, var(--background)); }
+    #astar-warehouse-grid .legend { display: flex; flex-wrap: wrap; gap: .25em .9em; }
+    #astar-warehouse-grid .legend > span { white-space: nowrap; }
+  </style>
+  <div class="viz-controls">
+    <button type="button" class="btn" data-prev>上一步</button>
+    <button type="button" class="btn btn-primary" data-next>下一步</button>
+  </div>
+  <p class="tabular-nums" aria-live="polite" data-status></p>
+  <div class="search-grid" role="img" aria-label="A 星搜索栅格，起点和终点位于货架两侧" data-grid></div>
+  <div class="legend text-small">
+    <span>S 起点</span><span>G 终点</span><span>▧ 货架</span><span>○ 待搜索</span>
+    <span>· 已搜索</span><span>◎ 当前格</span><span>◆ 路径</span>
+  </div>
+  <script>
+    (() => {
+      const root = document.getElementById('astar-warehouse-grid');
+      const grid = root.querySelector('[data-grid]');
+      const status = root.querySelector('[data-status]');
+      const previous = root.querySelector('[data-prev]');
+      const next = root.querySelector('[data-next]');
+      const width = 9;
+      const height = 6;
+      const start = { x: 1, y: 3, g: 0, h: 0, parent: null };
+      const goal = { x: 7, y: 3 };
+      const blocked = new Set(['4,2', '4,3', '4,4', '4,5']);
+      const offsets = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+      const key = (point) => point.x + ',' + point.y;
+      const priority = (node) => node.g + node.h;
+      const open = [start];
+      const closed = new Set();
+      const frames = [];
+      while (open.length > 0) {
+        open.sort((a, b) => (priority(a) - priority(b)) || (a.h - b.h));
+        const current = open.shift();
+        const currentKey = key(current);
+        if (closed.has(currentKey)) continue;
+        closed.add(currentKey);
+        const path = new Set();
+        if (currentKey === key(goal)) {
+          for (let point = current; point; point = point.parent) path.add(key(point));
+        } else {
+          for (const [dx, dy] of offsets) {
+            const x = current.x + dx;
+            const y = current.y + dy;
+            const neighbor = {
+              x, y, parent: current,
+              g: current.g + Math.hypot(dx, dy),
+              h: Math.hypot(x - goal.x, y - goal.y)
+            };
+            const neighborKey = key(neighbor);
+            if (x < 0 || x >= width || y < 0 || y >= height ||
+                blocked.has(neighborKey) || closed.has(neighborKey)) continue;
+            open.push(neighbor);
+          }
+        }
+        frames.push({ current, path, closed: new Set(closed), open: new Set(open.map(key)) });
+        if (path.size > 0) break;
+      }
+      const cells = [];
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const element = document.createElement('span');
+          element.setAttribute('aria-hidden', 'true');
+          grid.append(element);
+          cells.push({ element, id: key({ x, y }) });
+        }
+      }
+
+      let index = 0;
+      function draw() {
+        const frame = frames[index];
+        const currentKey = key(frame.current);
+        for (const { element, id } of cells) {
+          let state = '';
+          let symbol = '';
+          if (blocked.has(id)) [state, symbol] = ['wall', '▧'];
+          else if (frame.path.has(id)) [state, symbol] = ['path', '◆'];
+          else if (id === currentKey) [state, symbol] = ['active-node', '◎'];
+          else if (frame.closed.has(id)) [state, symbol] = ['closed', '·'];
+          else if (frame.open.has(id)) [state, symbol] = ['open', '○'];
+          if (id === key(start)) symbol = 'S';
+          if (id === key(goal)) symbol = 'G';
+          element.className = 'cell ' + state;
+          element.textContent = symbol;
+        }
+        const { x, y, g, h } = frame.current;
+        const f = (g + h).toFixed(2);
+        status.textContent = frame.path.size
+          ? '第 ' + (index + 1) + ' 步 · 到达终点 · 路径长 ' + g.toFixed(2) + ' 格'
+          : '第 ' + (index + 1) + ' 步 · 展开 (' + x + ', ' + y + ')' + (index ? ' · f = ' + f : '');
+        previous.disabled = index === 0;
+        next.disabled = index === frames.length - 1;
+      }
+      function step(delta) {
+        const target = index + delta;
+        if (target < 0 || target >= frames.length) return;
+        index = target;
+        draw();
+      }
+      previous.addEventListener('click', () => step(-1));
+      next.addEventListener('click', () => step(1));
+      draw();
+    })();
+  </script>
+</div>
+</main>
+</body>
+</html>

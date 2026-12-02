@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.16)
+project(air_ground_autoware)
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(tf2 REQUIRED)
+
+add_executable(hybrid_astar src/planner_node.cpp src/astar_search.cpp src/astar_util.cpp)
+target_compile_features(hybrid_astar PRIVATE cxx_std_17)
+target_include_directories(hybrid_astar PRIVATE include)
+ament_target_dependencies(hybrid_astar rclcpp geometry_msgs nav_msgs std_msgs tf2)
+
+install(TARGETS hybrid_astar DESTINATION lib/${PROJECT_NAME})
+install(FILES LICENSE NOTICE DESTINATION share/${PROJECT_NAME})
+ament_package()

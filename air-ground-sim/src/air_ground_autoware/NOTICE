@@ -1,0 +1,5 @@
+The Hybrid A* search files were adapted from the local Autoware.AI
+core_planning/astar_search package (1.12.0). Copyright 2015-2019 Autoware
+Foundation. The source-file notices and Apache License 2.0 are retained.
+The port replaces ROS 1 message, TF and timing APIs with ROS 2 message,
+TF2 and standard C++ APIs, and configures the search for the Gazebo rover.
